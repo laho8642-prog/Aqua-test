@@ -2113,7 +2113,9 @@ function ensureFish(f){
   if(!f) return f;
   if(!f.id) f.id='f_'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
   var r=f.rpg||(f.rpg={});
-  r.sid=speciesId(f); f.species=D.SPECIES_DB[r.sid].name;
+  if(r.sid&&!D.SPECIES_DB[r.sid]) r._packSid=r.sid;
+r.sid=speciesId(f); f.species=D.SPECIES_DB[r.sid].name;
+r.sid=speciesId(f); f.species=D.SPECIES_DB[r.sid].name;
   if(!Number.isFinite(r.level)) r.level=1;
   if(!Number.isFinite(r.exp)) r.exp=0;
   if(!D.NATURES_DB[r.nature]) r.nature=natureFromId(f.id+r.sid);
@@ -10952,7 +10954,6 @@ if(AQ.Store.sandbox) AQ.tank.toast('Đang ở Sandbox — không lưu vào hồ 
 <script src="./aqua-v31-hud.js?v=31.2.2"></script>
 <script src="./aqua-v31-feel.js?v=31.3"></script>
 <script src="./aqua-v31-ult.js?v=31.3.3"></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"5a11dbdd0c3241f1ad5020fdefbeae31","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script src="./aqua-v31-roster-pack.js?v=31.4.0"></script>
 </body>
 </html>
