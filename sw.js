@@ -1,6 +1,6 @@
 /* Aqua Life 3D – Service Worker: ONLINE-FIRST, cache chỉ để dự phòng offline */
-const VERSION = 'aqualife-v31-3-1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './three.min.js', './aqua-v31-roster-cam.js?v=31.1', './aqua-v31-hud.js?v=31.2.2', './aqua-v31-feel.js?v=31.3', './aqua-v31-ult.js?v=31.3.1'];
+const VERSION = 'aqualife-v31-3-2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './three.min.js', './aqua-v31-roster-cam.js?v=31.1', './aqua-v31-hud.js?v=31.2.2', './aqua-v31-feel.js?v=31.3', './aqua-v31-ult.js?v=31.3.2'];
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 
 self.addEventListener('install', (event) => {

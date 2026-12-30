@@ -1,4 +1,4 @@
-/* Aqua Life 3D · v31.3.1 Tuyệt Kỹ (sidecar, chỉ hình ảnh: không đụng save/sát thương).
+/* Aqua Life 3D · v31.3.2 Tuyệt Kỹ (sidecar, chỉ hình ảnh: không đụng save/sát thương).
    2.3.1a: Red Barito – Thủy Long. Nhịp: tụ lực → cut-in → rồng nước lao vào địch → chớp + sóng xung kích.
    Quick-Ult bỏ qua. Tắt: thêm ?ult=0 vào URL. */
 (function () {
@@ -14,14 +14,15 @@
   var views = {}, scene = null, camera = null, fx = null;
   var stats = { casts: 0, skipped: 0, errors: 0 };
 
-  /* lấy scene/camera trận đấu, nối tiếp hook sẵn có của roster-cam */
-  var before = THREE.Scene.prototype.onBeforeRender;
-  THREE.Scene.prototype.onBeforeRender = function (renderer, sc, cam) {
-    if (arena.active && arena.active()) {
-      for (var k in views) if (views[k].holder.parent === sc) { scene = sc; camera = cam; break; }
-    }
-    if (before) return before.apply(this, arguments);
-  };
+  /* dòng báo nhỏ để chẩn đoán trên điện thoại (tạm thời) */
+  function note(text) {
+    var n = document.createElement('div');
+    n.textContent = 'Ult 31.3.2: ' + text;
+    n.style.cssText = 'position:fixed;left:8px;top:45%;z-index:40;pointer-events:none;padding:4px 8px;' +
+      'border-radius:8px;background:rgba(0,0,0,.75);color:#8fe9ff;font:700 11px system-ui,sans-serif';
+    document.body.appendChild(n);
+    setTimeout(function () { n.remove(); }, 3000);
+  }
 
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
@@ -97,6 +98,7 @@
     var drops = new THREE.Points(pgeo, keep(new THREE.PointsMaterial({ color: 0x9fecff, size: 0.34, map: tex,
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
     drops.frustumCulled = false; group.add(drops);
+    drops.onBeforeRender = function (renderer, sc, cam) { camera = cam; };
 
     /* chớp + sóng xung kích */
     var flash = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tex, color: 0xdffaff, transparent: true,
@@ -210,15 +212,19 @@
   /* trả về true nếu đã dựng được hoạt cảnh */
   function cast(events, i) {
     var e = events[i], v = views[e.uid];
-    if (!v || v.unit.sid !== 'red_barito' || !scene) return false;
+    if (!v) { note('không thấy cá tung chiêu'); return false; }
+    if (v.unit.sid !== 'red_barito') return false;
+    scene = v.holder.parent;
+    if (!scene) { note('không thấy khung cảnh trận'); return false; }
     if (window.AquaFeel && window.AquaFeel.debug().quick) { stats.skipped++; return false; }
     var to = targetPoint(v, events, i);
-    if (!to) return false;
+    if (!to) { note('không thấy mục tiêu'); return false; }
     stop();
     fx = build(v.holder.position.clone(), to);
     scene.add(fx.group);
     animate(fx);
     stats.casts++;
+    note('Thủy Long');
     return true;
   }
 
@@ -235,7 +241,7 @@
       try {
         if (!arena.paused) fx.t += Math.min(rawDt, 0.05) * arena.speed;
         if (fx.t >= END) stop(); else animate(fx);
-      } catch (err) { stats.errors++; console.warn('[AquaUlt]', err); stop(); }
+      } catch (err) { stats.errors++; console.warn('[AquaUlt]', err); note('lỗi ' + err.message); stop(); }
     }
     return frame.apply(this, arguments);
   };
@@ -246,7 +252,7 @@
       var casting = false;
       if (events[i].type === 'cutin') {
         try { casting = cast(events, i); }
-        catch (err) { stats.errors++; console.warn('[AquaUlt]', err); stop(); }
+        catch (err) { stats.errors++; console.warn('[AquaUlt]', err); note('lỗi ' + err.message); stop(); }
       }
       await play.call(arena, [events[i]], battle);
       if (casting) await arena.wait(HIT - CUTIN_WAIT); /* số sát thương hiện đúng lúc va chạm */
@@ -258,5 +264,5 @@
   arena.open = function () { reset(); return open.apply(this, arguments); };
   arena.close = function () { reset(); return close.apply(this, arguments); };
 
-  window.AquaUlt = { version: '31.3.1', debug: function () { return { active: !!fx, ready: !!scene, stats: stats }; } };
+  window.AquaUlt = { version: '31.3.2', debug: function () { return { active: !!fx, ready: !!scene, stats: stats }; } };
 })();
