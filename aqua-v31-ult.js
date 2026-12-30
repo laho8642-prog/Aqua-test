@@ -1,28 +1,18 @@
-/* Aqua Life 3D · v31.3.2 Tuyệt Kỹ (sidecar, chỉ hình ảnh: không đụng save/sát thương).
-   2.3.1a: Red Barito – Thủy Long. Nhịp: tụ lực → cut-in → rồng nước lao vào địch → chớp + sóng xung kích.
-   Quick-Ult bỏ qua. Tắt: thêm ?ult=0 vào URL. */
+/* Aqua Life 3D · v31.3.3 Tuyệt Kỹ (sidecar, chỉ hình ảnh: không đụng save/sát thương).
+   Bảng ULT: mỗi loài một hoạt cảnh riêng. Loài chưa có thì game tự chạy như cũ.
+   Tắt: thêm ?ult=0 vào URL. Dòng chữ chẩn đoán tạm thời (bỏ ở bản sau khi xác nhận xong). */
 (function () {
   'use strict';
   var AQ = window.AQ, THREE = window.THREE, arena = AQ && AQ.arena;
-  if (window.AquaUlt || !THREE || !arena || !arena.add || !arena.play || !arena.frame || !arena.wait ||
+  if (window.AquaUlt || !THREE || !arena || !arena.play || !arena.frame || !arena.wait ||
       /[?&]ult=0/.test(location.search)) return;
 
   /* mốc thời gian (giây theo đồng hồ trận, tự nhanh/chậm theo tốc độ game) */
   var CHARGE = 0.6, HIT = 1.35, END = 2.0;
   var CUTIN_WAIT = 0.85;          /* thời gian arena gốc tự chờ ở sự kiện cutin */
-  var DROPS = 80, SEGMENTS = 22;  /* 80 hạt = trần của máy yếu nhất */
+  var DROPS = 80;                 /* 80 hạt = trần của máy yếu nhất */
   var views = {}, scene = null, camera = null, fx = null;
   var stats = { casts: 0, skipped: 0, errors: 0 };
-
-  /* dòng báo nhỏ để chẩn đoán trên điện thoại (tạm thời) */
-  function note(text) {
-    var n = document.createElement('div');
-    n.textContent = 'Ult 31.3.2: ' + text;
-    n.style.cssText = 'position:fixed;left:8px;top:45%;z-index:40;pointer-events:none;padding:4px 8px;' +
-      'border-radius:8px;background:rgba(0,0,0,.75);color:#8fe9ff;font:700 11px system-ui,sans-serif';
-    document.body.appendChild(n);
-    setTimeout(function () { n.remove(); }, 3000);
-  }
 
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
@@ -36,7 +26,18 @@
     return new THREE.CanvasTexture(c);
   }
 
-  function build(from, to) {
+  /* dòng báo nhỏ để chẩn đoán trên điện thoại (tạm thời) */
+  function note(text) {
+    var n = document.createElement('div');
+    n.textContent = 'Ult 31.3.3: ' + text;
+    n.style.cssText = 'position:fixed;left:8px;top:45%;z-index:40;pointer-events:none;padding:4px 8px;' +
+      'border-radius:8px;background:rgba(0,0,0,.75);color:#8fe9ff;font:700 11px system-ui,sans-serif';
+    document.body.appendChild(n);
+    setTimeout(function () { n.remove(); }, 3000);
+  }
+
+  /* ---------- 2.3.1a · Red Barito – Thủy Long ---------- */
+  function buildDragon(from, to) {
     var owned = [], group = new THREE.Group();
     function keep(x) { owned.push(x); return x; }
     function mat(color, opacity) {
@@ -51,13 +52,11 @@
     var water = mat(0x35c8ff, 0.55), core = mat(0xd9fbff, 0.8), red = mat(0xff4a3d, 0.95);
     var tex = keep(dotTexture());
 
-    /* xoáy nước quanh cá */
     var vortex = [0, 1, 2].map(function (i) {
       return mesh(torus, mat(i === 1 ? 0xff5a47 : 0x55d8ff, 0.8));
     });
 
-    /* thân rồng */
-    var body = [];
+    var body = [], SEGMENTS = 22;
     for (var i = 0; i < SEGMENTS; i++) {
       var seg = new THREE.Group(); group.add(seg);
       var k = 1 - i / SEGMENTS;
@@ -71,7 +70,6 @@
       body.push(seg);
     }
 
-    /* đầu rồng, mũi hướng +Z */
     var head = new THREE.Group(); group.add(head);
     mesh(ball, water, head).scale.set(0.55, 0.45, 0.65);
     var jawUp = mesh(cone, core, head), jawLow = mesh(cone, water, head);
@@ -87,7 +85,6 @@
       eye.scale.setScalar(0.12); eye.position.set(s * 0.34, 0.17, 0.42);
     });
 
-    /* giọt nước */
     var pos = new Float32Array(DROPS * 3), seeds = [];
     for (var j = 0; j < DROPS; j++) {
       var d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
@@ -100,13 +97,11 @@
     drops.frustumCulled = false; group.add(drops);
     drops.onBeforeRender = function (renderer, sc, cam) { camera = cam; };
 
-    /* chớp + sóng xung kích */
     var flash = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tex, color: 0xdffaff, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false })));
     group.add(flash);
     var waves = [0, 1, 2].map(function (i) { return mesh(torus, mat(i === 1 ? 0xff6a50 : 0x8fe9ff, 1)); });
 
-    /* đường bay: vòng cao rồi bổ xuống địch */
     var mid = from.clone().lerp(to, 0.45); mid.y += 3.2; mid.z += 1.8;
     var curve = new THREE.QuadraticBezierCurve3(from.clone(), mid, to.clone());
 
@@ -123,7 +118,7 @@
     return out;
   }
 
-  function animate(f) {
+  function animDragon(f) {
     var t = f.t, i, o;
     var charge = clamp(t / CHARGE), fly = clamp((t - CHARGE) / (HIT - CHARGE)), after = clamp((t - HIT) / (END - HIT));
 
@@ -138,7 +133,7 @@
 
     var flying = t >= CHARGE && t < HIT + 0.25;
     var u = fly * fly * (3 - 2 * fly);
-    var lead = u + clamp((t - HIT) / 0.25) * 0.5;   /* sau va chạm thân rồng tiếp tục lao vào */
+    var lead = u + clamp((t - HIT) / 0.25) * 0.5;
     f.head.visible = flying && t < HIT + 0.05;
     if (f.head.visible) {
       pointAt(f, u, f.head.position);
@@ -154,13 +149,13 @@
     var p = f.pos;
     for (i = 0; i < f.seeds.length; i++) {
       var sd = f.seeds[i], x, y, z;
-      if (t < CHARGE) {            /* hút về cá */
+      if (t < CHARGE) {
         var r = (3.2 * sd.r) * (1 - ((charge * 1.4 + sd.p) % 1));
         x = f.from.x + sd.d.x * r; y = f.from.y + sd.d.y * r; z = f.from.z + sd.d.z * r;
-      } else if (t < HIT) {        /* vệt đuôi */
+      } else if (t < HIT) {
         var v = f.curve.getPoint(clamp(u - sd.p * 0.45));
         x = v.x + sd.d.x * sd.r * 0.6; y = v.y + sd.d.y * sd.r * 0.6; z = v.z + sd.d.z * sd.r * 0.6;
-      } else {                     /* bắn tung */
+      } else {
         var q = 5 * sd.r * (1 - (1 - after) * (1 - after));
         x = f.to.x + sd.d.x * q; y = f.to.y + sd.d.y * q - after * after * 2; z = f.to.z + sd.d.z * q;
       }
@@ -185,6 +180,119 @@
       o.material.opacity = 1 - w;
     }
   }
+
+  /* ---------- MẪU 2.3.1b · Yellow Sentarum – Hoàng Kim Nhật Thực ----------
+     Toàn bộ đồ họa gom trong một Group duy nhất; mỗi vùng có material riêng. */
+  function buildLight(from, to) {
+    var owned = [], group = new THREE.Group();
+    function keep(x) { owned.push(x); return x; }
+    function mat(color, opacity) {
+      return keep(new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    }
+    function part(geo, color, opacity) {
+      var m = new THREE.Mesh(geo, mat(color, opacity));
+      group.add(m); return m;
+    }
+    var tex = keep(dotTexture());
+    var ball = keep(new THREE.SphereGeometry(1, 10, 8));
+    var torus = keep(new THREE.TorusGeometry(1, 0.05, 6, 40));
+    var column = keep(new THREE.CylinderGeometry(0.18, 0.5, 1, 12, 1, true));
+
+    var aura = [part(ball, 0xffe27a, 0), part(ball, 0xffe27a, 0), part(ball, 0xffe27a, 0)];
+    var rings = [part(torus, 0xffd04a, 0), part(torus, 0xffd04a, 0), part(torus, 0xffd04a, 0)];
+    var pillar = [part(column, 0xfff2b0, 0), part(column, 0xfff2b0, 0)];
+
+    var pos = new Float32Array(DROPS * 3), seeds = [];
+    for (var i = 0; i < DROPS; i++) {
+      var d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.6 + 0.1, Math.random() - 0.5).normalize();
+      seeds.push({ d: d, r: 0.5 + Math.random(), p: Math.random() });
+    }
+    var pgeo = keep(new THREE.BufferGeometry());
+    pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var sparks = new THREE.Points(pgeo, keep(new THREE.PointsMaterial({ color: 0xffe58a, size: 0.32, map: tex,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    sparks.frustumCulled = false; group.add(sparks);
+    sparks.onBeforeRender = function (renderer, sc, cam) { camera = cam; };
+
+    var flash = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tex, color: 0xfff4c2, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false })));
+    group.add(flash);
+
+    return { t: 0, group: group, owned: owned, from: from, to: to, aura: aura, rings: rings, pillar: pillar,
+      sparks: sparks, pos: pos, seeds: seeds, flash: flash };
+  }
+
+  function animLight(f) {
+    var t = f.t, i;
+    var charge = clamp(t / CHARGE), drop = clamp((t - CHARGE) / 0.18), after = clamp((t - HIT) / (END - HIT));
+    var hit = t >= HIT, fade = clamp((t - HIT) / 0.35);
+
+    /* 1. hào quang quanh cá: phình to rồi tan khi cột sáng giáng xuống */
+    for (i = 0; i < f.aura.length; i++) {
+      var a = f.aura[i];
+      a.visible = !hit;
+      a.position.copy(f.from);
+      a.rotation.set(t * 3 + i, t * 5 + i * 2, 0);
+      a.scale.setScalar(0.25 + 0.35 * charge + 0.08 * Math.sin(t * 20 + i));
+      a.material.opacity = 0.5 * charge * (1 - drop);
+    }
+
+    /* 2. cột sáng: rơi từ trên xuống mục tiêu */
+    for (i = 0; i < f.pillar.length; i++) {
+      var c = f.pillar[i];
+      c.visible = t >= CHARGE && fade < 1;
+      c.position.copy(f.to); c.position.y += 3;
+      c.scale.set(1 - i * 0.4, 6, 1 - i * 0.4);
+      c.rotation.y = t * 4;
+      c.material.opacity = 0.75 * (i ? 0.6 : 1) * drop * (1 - fade);
+    }
+
+    /* 3. sóng quang lan trên mặt đất */
+    for (i = 0; i < f.rings.length; i++) {
+      var r = f.rings[i];
+      var w = clamp((t - CHARGE - i * 0.05) / 0.45);
+      r.visible = w > 0 && w < 1;
+      r.position.copy(f.to);
+      if (camera) r.quaternion.copy(camera.quaternion);
+      if (i === 2) r.rotateX(Math.PI / 2.4);
+      r.scale.setScalar(0.3 + w * (3.6 + i));
+      r.material.opacity = 1 - w;
+    }
+
+    /* 4. đốm vàng: tụ về cá → cuốn lên theo cột → bắn tung */
+    var p = f.pos;
+    for (i = 0; i < f.seeds.length; i++) {
+      var sd = f.seeds[i], x, y, z;
+      if (t < CHARGE) {
+        var rr = 3 * sd.r * (1 - ((charge * 1.5 + sd.p) % 1));
+        x = f.from.x + sd.d.x * rr; y = f.from.y + sd.d.y * rr; z = f.from.z + sd.d.z * rr;
+      } else if (t < HIT) {
+        var up = (drop + sd.p * 0.25) * 7;
+        x = f.to.x + sd.d.x * (1.2 - up * 0.12); y = f.to.y - 1 + up; z = f.to.z + sd.d.z * (1.2 - up * 0.12);
+      } else {
+        var q = 5 * sd.r * (1 - (1 - after) * (1 - after));
+        x = f.to.x + sd.d.x * q; y = f.to.y + sd.d.y * q * 0.5 + 1.5 * (1 - after); z = f.to.z + sd.d.z * q;
+      }
+      p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
+    }
+    f.sparks.geometry.attributes.position.needsUpdate = true;
+    f.sparks.material.opacity = 1 - after;
+
+    /* 5. chớp */
+    f.flash.visible = drop > 0 && after < 1;
+    f.flash.position.copy(f.to);
+    f.flash.scale.setScalar(2 + (hit ? after : drop) * 7);
+    f.flash.material.opacity = hit ? (1 - after) * (1 - after) : Math.sin(drop * Math.PI) * 0.9;
+  }
+
+  /* ---------- Bảng loài ----------
+     Mỗi loài: { build, anim, label }. Giai đoạn 2.3.1c sẽ thêm id vào bảng này. */
+  var ULT = {
+    red_barito:      { build: buildDragon, anim: animDragon, label: 'Thủy Long' },
+    yellow_sentarum: { build: buildLight,  anim: animLight,  label: 'Hoàng Kim Nhật Thực' }
+  };
+  var GENERIC = animLight;   /* hiệu ứng mẫu chung theo hệ sẽ dùng chung khung này */
 
   function stop() {
     if (!fx) return;
@@ -213,18 +321,20 @@
   function cast(events, i) {
     var e = events[i], v = views[e.uid];
     if (!v) { note('không thấy cá tung chiêu'); return false; }
-    if (v.unit.sid !== 'red_barito') return false;
+    var def = ULT[v.unit.sid];
+    if (!def) return false;
     scene = v.holder.parent;
     if (!scene) { note('không thấy khung cảnh trận'); return false; }
     if (window.AquaFeel && window.AquaFeel.debug().quick) { stats.skipped++; return false; }
     var to = targetPoint(v, events, i);
     if (!to) { note('không thấy mục tiêu'); return false; }
     stop();
-    fx = build(v.holder.position.clone(), to);
+    fx = def.build(v.holder.position.clone(), to);
+    fx.anim = def.anim || GENERIC;
     scene.add(fx.group);
-    animate(fx);
+    fx.anim(fx);
     stats.casts++;
-    note('Thủy Long');
+    note(def.label);
     return true;
   }
 
@@ -240,7 +350,7 @@
     if (fx) {
       try {
         if (!arena.paused) fx.t += Math.min(rawDt, 0.05) * arena.speed;
-        if (fx.t >= END) stop(); else animate(fx);
+        if (fx.t >= END) stop(); else fx.anim(fx);
       } catch (err) { stats.errors++; console.warn('[AquaUlt]', err); note('lỗi ' + err.message); stop(); }
     }
     return frame.apply(this, arguments);
@@ -264,5 +374,5 @@
   arena.open = function () { reset(); return open.apply(this, arguments); };
   arena.close = function () { reset(); return close.apply(this, arguments); };
 
-  window.AquaUlt = { version: '31.3.2', debug: function () { return { active: !!fx, ready: !!scene, stats: stats }; } };
+  window.AquaUlt = { version: '31.3.3', debug: function () { return { active: !!fx, ready: !!scene, stats: stats }; } };
 })();
