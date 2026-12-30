@@ -1,4 +1,4 @@
-/* Aqua Life 3D · v31.2.1 Combat HUD Declutter (sidecar IIFE: không đụng save/combat/WebGL).
+/* Aqua Life 3D · v31.2.2 Combat HUD Declutter (sidecar IIFE: không đụng save/combat/WebGL).
    Đã vá: (1) bỏ double-dispatch trong tap(), (2) nới modalOpen() tránh false-positive lớp nền gradient/pointer-events:none,
    (3) nút toolbar 1 hàng gọn 360px (không cắt "Sau vai"), (4) giữ Boss Bar cả khi Boss triệu hồi đệ,
    (5) hỗ trợ FCT tiếng Việt (CHÁY/ĐỘC/VỠ GIÁP/KÉO LƯỢT/PHỐI HỢP...), (6) tạm dừng RAF khi ẩn tab,
@@ -8,7 +8,7 @@
   'use strict';
   if (window.AquaHUD || /[?&]hud=0/.test(location.search)) return;
 
-  var VERSION = '31.2.1';
+  var VERSION = '31.2.2';
   var D = document, W = window;
   var BAR_W = 54, GAP_Y = 18;
   var ELEM = {
@@ -50,7 +50,7 @@
     'left:calc(6px + env(safe-area-inset-left,0px));right:calc(6px + env(safe-area-inset-right,0px))}',
     /* Bước 2: khi gắn nút Parry bên phải, đổi #aqh-dock right thành calc(72px + env(safe-area-inset-right,0px)) */
     '#aqh-boss{font-size:11px;line-height:14px;border-color:rgba(255,104,96,.42)}',
-    '#aqh-dock{font-size:11px;line-height:16px}',
+    '#aqh-dock{font-size:10px;line-height:13px;padding:3px 8px;background:rgba(6,18,28,.6)}',
     '#aqh-dock div,#aqh-boss div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#aqh-boss i{display:block;height:5px;margin-top:2px;background:rgba(255,255,255,.16);border-radius:3px;overflow:hidden}',
     '#aqh-boss i.t{height:3px;margin-top:2px}',
@@ -62,10 +62,10 @@
     '.aqh-m b,.aqh-m u{position:absolute;left:0;top:0;bottom:0}',
     '.aqh-m u{bottom:auto;height:2px;background:#aeefff}',
     '.aqh-m s{position:absolute;left:-9px;top:-1px;width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.8)}',
-    '.aqh-m.act,.aqh-m.tgt{opacity:1}',
-    '.aqh-m.act i:first-of-type{outline:2px solid #ffd54f;outline-offset:0}',
-    '.aqh-m.tgt i:first-of-type{outline:2px solid #ff5252;outline-offset:0}',
-    '.aqh-m.tgt:after{content:"\\25BC";position:absolute;left:' + Math.round(BAR_W / 2 - 5) + 'px;top:-13px;font-size:10px;color:#ff5252;text-shadow:0 0 3px #000}',
+    '.aqh-m.aqh-act,.aqh-m.aqh-tgt{opacity:1}',
+    '.aqh-m.aqh-act i:first-of-type{outline:2px solid #ffd54f;outline-offset:0}',
+    '.aqh-m.aqh-tgt i:first-of-type{outline:2px solid #ff5252;outline-offset:0}',
+    '.aqh-m.aqh-tgt:after{content:"\\25BC";position:absolute;left:' + Math.round(BAR_W / 2 - 5) + 'px;top:-13px;font-size:10px;color:#ff5252;text-shadow:0 0 3px #000}',
     '#aqh-tag{position:fixed;right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));',
     'z-index:27;pointer-events:none;font:700 9px/1 system-ui,sans-serif;padding:3px 6px;border-radius:999px;',
     'color:#7fe8f5;background:rgba(4,16,24,.72);border:1px solid rgba(103,217,238,.28);opacity:.85}',
@@ -98,6 +98,7 @@
 
   var on = false, raf = 0, timer = 0, dead = false, pausedBg = false;
   var btns = {}, proxies = {}, plates = [], spRow = null, gauge = null;
+  var tagAt = 0;
   var lastAlly = null, lastHit = null, lockedBoss = null;
   var maxFoes = 0, lastRead = 0, recent = [], seq = 0;
   var cache = new WeakMap();
@@ -371,8 +372,8 @@
     q[2].classList.toggle('off', isBossBarShown || d.tough === null);
     q[2].children[0].style.width = ((d.tough || 0) * 100) + '%';
     q[2].children[0].style.background = '#e9f6ff';
-    d.m.classList.toggle('act', d.act);
-    d.m.classList.toggle('tgt', d.tgt && !d.act);
+    d.m.classList.toggle('aqh-act', d.act);
+    d.m.classList.toggle('aqh-tgt', d.tgt && !d.act);
   }
   function summary(d, foe) {
     var t = (foe ? '\uD83C\uDFAF ' : '\u25B6 ') + (d.icon ? d.icon + ' ' : '') + d.name + ' \u00B7 Lv' + d.lv + ' \u00B7 HP ' + Math.ceil(d.hp * 100) + '%';
@@ -461,7 +462,7 @@
     var pos = data.map(function (d) {
       var r = d.el.getBoundingClientRect();
       var x = Math.max(12, Math.min(innerWidth - BAR_W - 6, r.left + r.width / 2 - BAR_W / 2));
-      var y = Math.max(minY, Math.min(maxY, r.top + 4));
+      var y = Math.max(minY, Math.min(maxY, r.top + 4 - (d.el.classList.contains('boss') ? 0 : 22)));
       return { d: d, x: x, y: y };
     }).sort(function (a, c) { return a.y - c.y; });
 
@@ -487,8 +488,35 @@
       q.d.m.style.transform = 'translate(' + Math.round(q.x - o.left) + 'px,' + Math.round(q.y - o.top) + 'px)';
     });
 
+    spreadNumbers();
+
     /* Cập nhật nhãn chẩn đoán nhỏ gọn */
     setText(tag, 'HUD v' + VERSION + ' \u00B7 ' + data.length + ' c\u00E1');
+  }
+
+  /* Số sát thương dùng lại node cũ nên MutationObserver không thấy: xếp lại mỗi khung hình */
+  function spreadNumbers() {
+    var taken = [];
+    var banner = D.querySelector('.ar-banner.show');
+    if (banner && banner.textContent) {
+      var range = D.createRange();
+      range.selectNodeContents(banner);
+      taken.push(range.getBoundingClientRect());
+    }
+    D.querySelectorAll('.ar-num.show').forEach(function (n) {
+      var old = parseFloat(n.style.marginTop) || 0;
+      var r = n.getBoundingClientRect();
+      var top = r.top - old, y = top;
+      for (var k = 0; k < 6; k++) {
+        var hit = taken.filter(function (t) {
+          return r.left < t.right && r.right > t.left && y < t.bottom && y + r.height > t.top;
+        })[0];
+        if (!hit) break;
+        y = hit.bottom + 2;
+      }
+      n.style.marginTop = Math.round(y - top) + 'px';
+      taken.push({ left: r.left, right: r.right, top: y, bottom: y + r.height });
+    });
   }
 
   /* ---------- Floating Combat Text (chống đè + nhận diện tiếng Việt) ---------- */
@@ -498,7 +526,7 @@
     var t = (n.textContent || '').trim();
     if (!t || t.length > 26 || !FCT_RE.test(t)) return;
     if (n.closest && n.closest('button,[data-aqh="plate"],[data-aqh="sp"],[data-aqh="gauge"]')) return;
-    if (n.querySelector && n.querySelector('button')) return;
+    if (n.classList.contains('ar-num') || (n.querySelector && n.querySelector('button'))) return;
     var st = getComputedStyle(n);
     if (st.position !== 'absolute' && st.position !== 'fixed') return;
     var r = n.getBoundingClientRect();
@@ -584,6 +612,7 @@
         if (on) leave();
         if (!found.auto) {
           micro.textContent = '';
+          tagAt = 0;
           cache = new WeakMap();
           maxFoes = 0;
           lastAlly = null;
@@ -612,7 +641,8 @@
       syncBar();
       bar.classList.remove('off');
       micro.classList.remove('off');
-      tag.classList.remove('off');
+      tagAt = tagAt || performance.now();
+      tag.classList.toggle('off', performance.now() - tagAt > 6000);
       tag.classList.remove('err');
       if (!on) {
         on = true;
